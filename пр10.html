@@ -1,0 +1,421 @@
+﻿<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>пр10</title>
+  <link rel="stylesheet" href="https://stackedit.io/style.css" />
+</head>
+
+<body class="stackedit">
+  <div class="stackedit__html"><h2 id="практическая-работа-№10-гостевая-книга.-часть-2">Практическая работа №10: Гостевая книга. Часть 2</h2>
+<p><strong>Цель:</strong> Добавить возможность оставлять новые сообщения и оформить страницу стилями.</p>
+<hr>
+<h3 id="что-нужно-сделать">Что нужно сделать</h3>
+
+<table>
+<thead>
+<tr>
+<th>Задание</th>
+<th>Описание</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>1</strong></td>
+<td>Добавить функцию <code>add_message()</code> в <code>database.py</code></td>
+</tr>
+<tr>
+<td><strong>2</strong></td>
+<td>Добавить маршрут <code>/add</code> в <code>app.py</code></td>
+</tr>
+<tr>
+<td><strong>3</strong></td>
+<td>Добавить форму отправки в <code>index.html</code></td>
+</tr>
+<tr>
+<td><strong>4</strong></td>
+<td>Добавить CSS-стили в <code>static/style.css</code></td>
+</tr>
+</tbody>
+</table><hr>
+<h3 id="задание-1.-добавьте-функцию-добавления-сообщения-в-database.py">Задание 1. Добавьте функцию добавления сообщения в <code>database.py</code></h3>
+<p>Добавьте в файл <code>database.py</code> новую функцию после <code>get_all_messages()</code>:</p>
+<pre class=" language-python"><code class="prism  language-python"><span class="token keyword">def</span> <span class="token function">add_message</span><span class="token punctuation">(</span>name<span class="token punctuation">,</span> message<span class="token punctuation">)</span><span class="token punctuation">:</span>
+    <span class="token triple-quoted-string string">"""
+    Добавляет новое сообщение в базу данных.
+    Дата создания проставляется автоматически (текущая дата).
+    """</span>
+    <span class="token comment"># Получаем соединение с базой данных</span>
+    conn <span class="token operator">=</span> get_db_connection<span class="token punctuation">(</span><span class="token punctuation">)</span>
+    
+    <span class="token comment"># Выполняем SQL-запрос на вставку данных</span>
+    <span class="token comment"># INSERT INTO - добавляет новую строку в таблицу</span>
+    <span class="token comment"># VALUES (?, ?, ?) - знаки вопроса это заполнители (placeholders)</span>
+    <span class="token comment"># Вторым аргументом передаётся кортеж со значениями</span>
+    <span class="token comment"># Знаки вопроса защищают от SQL-инъекций</span>
+    conn<span class="token punctuation">.</span>execute<span class="token punctuation">(</span>
+        <span class="token string">'INSERT INTO messages (name, message, created_at) VALUES (?, ?, ?)'</span><span class="token punctuation">,</span>
+        <span class="token punctuation">(</span>name<span class="token punctuation">,</span> message<span class="token punctuation">,</span> date<span class="token punctuation">.</span>today<span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">.</span>strftime<span class="token punctuation">(</span><span class="token string">'%Y-%m-%d'</span><span class="token punctuation">)</span><span class="token punctuation">)</span>
+    <span class="token punctuation">)</span>
+    
+    <span class="token comment"># Сохраняем изменения</span>
+    conn<span class="token punctuation">.</span>commit<span class="token punctuation">(</span><span class="token punctuation">)</span>
+    
+    <span class="token comment"># Закрываем соединение</span>
+    conn<span class="token punctuation">.</span>close<span class="token punctuation">(</span><span class="token punctuation">)</span>
+</code></pre>
+<p><strong>Важно:</strong> Удалите временную функцию <code>add_test_messages()</code> (если добавляли) и её вызов из <code>init_db()</code>.</p>
+<hr>
+<h3 id="задание-2.-обновите-app.py-—-добавьте-маршрут-для-отправки-сообщений">Задание 2. Обновите <code>app.py</code> — добавьте маршрут для отправки сообщений</h3>
+<p>Замените содержимое <code>app.py</code> на следующий код:</p>
+<pre class=" language-python"><code class="prism  language-python"><span class="token keyword">from</span> flask <span class="token keyword">import</span> Flask<span class="token punctuation">,</span> render_template<span class="token punctuation">,</span> request<span class="token punctuation">,</span> redirect
+<span class="token keyword">from</span> database <span class="token keyword">import</span> init_db<span class="token punctuation">,</span> get_all_messages<span class="token punctuation">,</span> add_message
+
+app <span class="token operator">=</span> Flask<span class="token punctuation">(</span>__name__<span class="token punctuation">)</span>
+init_db<span class="token punctuation">(</span><span class="token punctuation">)</span>
+
+
+@app<span class="token punctuation">.</span>route<span class="token punctuation">(</span><span class="token string">'/'</span><span class="token punctuation">)</span>
+<span class="token keyword">def</span> <span class="token function">index</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">:</span>
+    <span class="token triple-quoted-string string">"""Главная страница: показывает все сообщения."""</span>
+    messages <span class="token operator">=</span> get_all_messages<span class="token punctuation">(</span><span class="token punctuation">)</span>
+    <span class="token keyword">return</span> render_template<span class="token punctuation">(</span><span class="token string">'index.html'</span><span class="token punctuation">,</span> messages<span class="token operator">=</span>messages<span class="token punctuation">)</span>
+
+
+@app<span class="token punctuation">.</span>route<span class="token punctuation">(</span><span class="token string">'/add'</span><span class="token punctuation">,</span> methods<span class="token operator">=</span><span class="token punctuation">[</span><span class="token string">'POST'</span><span class="token punctuation">]</span><span class="token punctuation">)</span>
+<span class="token keyword">def</span> <span class="token function">add</span><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token punctuation">:</span>
+    <span class="token triple-quoted-string string">"""Обрабатывает отправку нового сообщения."""</span>
+    <span class="token comment"># Получаем данные из формы</span>
+    name <span class="token operator">=</span> request<span class="token punctuation">.</span>form<span class="token punctuation">.</span>get<span class="token punctuation">(</span><span class="token string">'name'</span><span class="token punctuation">,</span> <span class="token string">''</span><span class="token punctuation">)</span><span class="token punctuation">.</span>strip<span class="token punctuation">(</span><span class="token punctuation">)</span>
+    message <span class="token operator">=</span> request<span class="token punctuation">.</span>form<span class="token punctuation">.</span>get<span class="token punctuation">(</span><span class="token string">'message'</span><span class="token punctuation">,</span> <span class="token string">''</span><span class="token punctuation">)</span><span class="token punctuation">.</span>strip<span class="token punctuation">(</span><span class="token punctuation">)</span>
+    
+    <span class="token comment"># Проверяем, что оба поля не пустые</span>
+    <span class="token keyword">if</span> name <span class="token operator">and</span> message<span class="token punctuation">:</span>
+        add_message<span class="token punctuation">(</span>name<span class="token punctuation">,</span> message<span class="token punctuation">)</span>
+    
+    <span class="token comment"># Перенаправляем на главную страницу</span>
+    <span class="token keyword">return</span> redirect<span class="token punctuation">(</span><span class="token string">'/'</span><span class="token punctuation">)</span>
+
+
+<span class="token keyword">if</span> __name__ <span class="token operator">==</span> <span class="token string">'__main__'</span><span class="token punctuation">:</span>
+    app<span class="token punctuation">.</span>run<span class="token punctuation">(</span>debug<span class="token operator">=</span><span class="token boolean">True</span><span class="token punctuation">)</span>
+</code></pre>
+<p><strong>Что изменилось:</strong></p>
+<ul>
+<li>Добавлен импорт <code>request</code> и <code>redirect</code></li>
+<li>Добавлен импорт <code>add_message</code> из <code>database.py</code></li>
+<li>Добавлен новый маршрут <code>/add</code> (только для POST-запросов)</li>
+</ul>
+<h3 id="задание-3.-обновите-шаблон-templatesindex.html-—-добавьте-форму">Задание 3. Обновите шаблон <code>templates/index.html</code> — добавьте форму</h3>
+<p>Замените содержимое <code>index.html</code> на следующий код:</p>
+<pre class=" language-html"><code class="prism  language-html"><span class="token doctype">&lt;!DOCTYPE html&gt;</span>
+<span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>html</span><span class="token punctuation">&gt;</span></span>
+<span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>head</span><span class="token punctuation">&gt;</span></span>
+    <span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>title</span><span class="token punctuation">&gt;</span></span>Гостевая книга<span class="token tag"><span class="token tag"><span class="token punctuation">&lt;/</span>title</span><span class="token punctuation">&gt;</span></span>
+    <span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>link</span> <span class="token attr-name">rel</span><span class="token attr-value"><span class="token punctuation">=</span><span class="token punctuation">"</span>stylesheet<span class="token punctuation">"</span></span> <span class="token attr-name">href</span><span class="token attr-value"><span class="token punctuation">=</span><span class="token punctuation">"</span>{{ url_for(<span class="token punctuation">'</span>static<span class="token punctuation">'</span>, filename=<span class="token punctuation">'</span>style.css<span class="token punctuation">'</span>) }}<span class="token punctuation">"</span></span><span class="token punctuation">&gt;</span></span>
+<span class="token tag"><span class="token tag"><span class="token punctuation">&lt;/</span>head</span><span class="token punctuation">&gt;</span></span>
+<span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>body</span><span class="token punctuation">&gt;</span></span>
+    <span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>div</span> <span class="token attr-name">class</span><span class="token attr-value"><span class="token punctuation">=</span><span class="token punctuation">"</span>container<span class="token punctuation">"</span></span><span class="token punctuation">&gt;</span></span>
+        <span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>h1</span><span class="token punctuation">&gt;</span></span> Гостевая книга<span class="token tag"><span class="token tag"><span class="token punctuation">&lt;/</span>h1</span><span class="token punctuation">&gt;</span></span>
+        
+        <span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>h2</span><span class="token punctuation">&gt;</span></span>Сообщения<span class="token tag"><span class="token tag"><span class="token punctuation">&lt;/</span>h2</span><span class="token punctuation">&gt;</span></span>
+        
+        {% if messages %}
+            {% for msg in messages %}
+            <span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>div</span> <span class="token attr-name">class</span><span class="token attr-value"><span class="token punctuation">=</span><span class="token punctuation">"</span>message<span class="token punctuation">"</span></span><span class="token punctuation">&gt;</span></span>
+                <span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>strong</span><span class="token punctuation">&gt;</span></span>{{ msg.name }}<span class="token tag"><span class="token tag"><span class="token punctuation">&lt;/</span>strong</span><span class="token punctuation">&gt;</span></span> <span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>small</span><span class="token punctuation">&gt;</span></span>({{ msg.created_at }})<span class="token tag"><span class="token tag"><span class="token punctuation">&lt;/</span>small</span><span class="token punctuation">&gt;</span></span>
+                <span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>p</span><span class="token punctuation">&gt;</span></span>{{ msg.message }}<span class="token tag"><span class="token tag"><span class="token punctuation">&lt;/</span>p</span><span class="token punctuation">&gt;</span></span>
+            <span class="token tag"><span class="token tag"><span class="token punctuation">&lt;/</span>div</span><span class="token punctuation">&gt;</span></span>
+            {% endfor %}
+        {% else %}
+            <span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>p</span><span class="token punctuation">&gt;</span></span>Пока нет сообщений. Будьте первым!<span class="token tag"><span class="token tag"><span class="token punctuation">&lt;/</span>p</span><span class="token punctuation">&gt;</span></span>
+        {% endif %}
+        
+        <span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>div</span> <span class="token attr-name">class</span><span class="token attr-value"><span class="token punctuation">=</span><span class="token punctuation">"</span>add-form<span class="token punctuation">"</span></span><span class="token punctuation">&gt;</span></span>
+            <span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>h2</span><span class="token punctuation">&gt;</span></span>Оставить сообщение<span class="token tag"><span class="token tag"><span class="token punctuation">&lt;/</span>h2</span><span class="token punctuation">&gt;</span></span>
+            
+            <span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>form</span> <span class="token attr-name">method</span><span class="token attr-value"><span class="token punctuation">=</span><span class="token punctuation">"</span>POST<span class="token punctuation">"</span></span> <span class="token attr-name">action</span><span class="token attr-value"><span class="token punctuation">=</span><span class="token punctuation">"</span>/add<span class="token punctuation">"</span></span><span class="token punctuation">&gt;</span></span>
+                <span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>input</span> <span class="token attr-name">type</span><span class="token attr-value"><span class="token punctuation">=</span><span class="token punctuation">"</span>text<span class="token punctuation">"</span></span> <span class="token attr-name">name</span><span class="token attr-value"><span class="token punctuation">=</span><span class="token punctuation">"</span>name<span class="token punctuation">"</span></span> <span class="token attr-name">placeholder</span><span class="token attr-value"><span class="token punctuation">=</span><span class="token punctuation">"</span>Ваше имя<span class="token punctuation">"</span></span> <span class="token attr-name">required</span><span class="token punctuation">&gt;</span></span>
+                <span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>textarea</span> <span class="token attr-name">name</span><span class="token attr-value"><span class="token punctuation">=</span><span class="token punctuation">"</span>message<span class="token punctuation">"</span></span> <span class="token attr-name">placeholder</span><span class="token attr-value"><span class="token punctuation">=</span><span class="token punctuation">"</span>Ваше сообщение<span class="token punctuation">"</span></span> <span class="token attr-name">rows</span><span class="token attr-value"><span class="token punctuation">=</span><span class="token punctuation">"</span>4<span class="token punctuation">"</span></span> <span class="token attr-name">required</span><span class="token punctuation">&gt;</span></span><span class="token tag"><span class="token tag"><span class="token punctuation">&lt;/</span>textarea</span><span class="token punctuation">&gt;</span></span>
+                <span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>button</span> <span class="token attr-name">type</span><span class="token attr-value"><span class="token punctuation">=</span><span class="token punctuation">"</span>submit<span class="token punctuation">"</span></span><span class="token punctuation">&gt;</span></span>Отправить<span class="token tag"><span class="token tag"><span class="token punctuation">&lt;/</span>button</span><span class="token punctuation">&gt;</span></span>
+            <span class="token tag"><span class="token tag"><span class="token punctuation">&lt;/</span>form</span><span class="token punctuation">&gt;</span></span>
+        <span class="token tag"><span class="token tag"><span class="token punctuation">&lt;/</span>div</span><span class="token punctuation">&gt;</span></span>
+    <span class="token tag"><span class="token tag"><span class="token punctuation">&lt;/</span>div</span><span class="token punctuation">&gt;</span></span>
+<span class="token tag"><span class="token tag"><span class="token punctuation">&lt;/</span>body</span><span class="token punctuation">&gt;</span></span>
+<span class="token tag"><span class="token tag"><span class="token punctuation">&lt;/</span>html</span><span class="token punctuation">&gt;</span></span>
+</code></pre>
+<p><strong>Что изменилось:</strong></p>
+<ul>
+<li>Добавлена ссылка на CSS-файл</li>
+<li>Добавлен контейнер <code>div class="container"</code></li>
+<li>Добавлен блок <code>div class="add-form"</code> с формой</li>
+<li>Добавлены классы для стилизации</li>
+</ul>
+<hr>
+<h3 id="задание-4.-добавьте-css-стили-—-создайте-staticstyle.css">Задание 4. Добавьте CSS-стили — создайте <code>static/style.css</code></h3>
+<p>Создайте папку <code>static</code> (если её нет) и внутри создайте файл <code>style.css</code>:</p>
+<pre class=" language-css"><code class="prism  language-css"><span class="token comment">/* Основные стили для всей страницы */</span>
+<span class="token selector">body </span><span class="token punctuation">{</span>
+    <span class="token property">font-family</span><span class="token punctuation">:</span> Arial, sans-serif<span class="token punctuation">;</span>
+    <span class="token property">background-color</span><span class="token punctuation">:</span> <span class="token hexcode">#f0f0f0</span><span class="token punctuation">;</span>
+    <span class="token property">margin</span><span class="token punctuation">:</span> <span class="token number">0</span><span class="token punctuation">;</span>
+    <span class="token property">padding</span><span class="token punctuation">:</span> <span class="token number">20</span>px<span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+
+<span class="token comment">/* Контейнер для центрирования контента */</span>
+<span class="token selector"><span class="token class">.container</span> </span><span class="token punctuation">{</span>
+    <span class="token property">max-width</span><span class="token punctuation">:</span> <span class="token number">600</span>px<span class="token punctuation">;</span>
+    <span class="token property">margin</span><span class="token punctuation">:</span> <span class="token number">0</span> auto<span class="token punctuation">;</span>
+    <span class="token property">background</span><span class="token punctuation">:</span> white<span class="token punctuation">;</span>
+    <span class="token property">padding</span><span class="token punctuation">:</span> <span class="token number">20</span>px<span class="token punctuation">;</span>
+    <span class="token property">border-radius</span><span class="token punctuation">:</span> <span class="token number">10</span>px<span class="token punctuation">;</span>
+    <span class="token property">box-shadow</span><span class="token punctuation">:</span> <span class="token number">0</span> <span class="token number">0</span> <span class="token number">10</span>px <span class="token function">rgba</span><span class="token punctuation">(</span><span class="token number">0</span>, <span class="token number">0</span>, <span class="token number">0</span>, <span class="token number">0.1</span><span class="token punctuation">)</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+
+<span class="token comment">/* Заголовок страницы */</span>
+<span class="token selector">h1 </span><span class="token punctuation">{</span>
+    <span class="token property">text-align</span><span class="token punctuation">:</span> center<span class="token punctuation">;</span>
+    <span class="token property">color</span><span class="token punctuation">:</span> <span class="token hexcode">#333</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+
+<span class="token comment">/* Стиль для одного сообщения */</span>
+<span class="token selector"><span class="token class">.message</span> </span><span class="token punctuation">{</span>
+    <span class="token property">border-bottom</span><span class="token punctuation">:</span> <span class="token number">1</span>px solid <span class="token hexcode">#ddd</span><span class="token punctuation">;</span>
+    <span class="token property">padding</span><span class="token punctuation">:</span> <span class="token number">10</span>px <span class="token number">0</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+
+<span class="token comment">/* Имя автора */</span>
+<span class="token selector"><span class="token class">.message</span> strong </span><span class="token punctuation">{</span>
+    <span class="token property">color</span><span class="token punctuation">:</span> <span class="token hexcode">#007bff</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+
+<span class="token comment">/* Дата сообщения */</span>
+<span class="token selector"><span class="token class">.message</span> small </span><span class="token punctuation">{</span>
+    <span class="token property">color</span><span class="token punctuation">:</span> gray<span class="token punctuation">;</span>
+    <span class="token property">font-size</span><span class="token punctuation">:</span> <span class="token number">0.8</span>em<span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+
+<span class="token comment">/* Блок с формой добавления сообщения */</span>
+<span class="token selector"><span class="token class">.add-form</span> </span><span class="token punctuation">{</span>
+    <span class="token property">margin-top</span><span class="token punctuation">:</span> <span class="token number">30</span>px<span class="token punctuation">;</span>
+    <span class="token property">padding-top</span><span class="token punctuation">:</span> <span class="token number">20</span>px<span class="token punctuation">;</span>
+    <span class="token property">border-top</span><span class="token punctuation">:</span> <span class="token number">2</span>px solid <span class="token hexcode">#eee</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+
+<span class="token comment">/* Поля ввода и текстовое поле */</span>
+<span class="token selector">input,
+textarea </span><span class="token punctuation">{</span>
+    <span class="token property">width</span><span class="token punctuation">:</span> <span class="token number">100%</span><span class="token punctuation">;</span>
+    <span class="token property">padding</span><span class="token punctuation">:</span> <span class="token number">8</span>px<span class="token punctuation">;</span>
+    <span class="token property">margin</span><span class="token punctuation">:</span> <span class="token number">5</span>px <span class="token number">0</span> <span class="token number">15</span>px <span class="token number">0</span><span class="token punctuation">;</span>
+    <span class="token property">border</span><span class="token punctuation">:</span> <span class="token number">1</span>px solid <span class="token hexcode">#ddd</span><span class="token punctuation">;</span>
+    <span class="token property">border-radius</span><span class="token punctuation">:</span> <span class="token number">4</span>px<span class="token punctuation">;</span>
+    <span class="token property">box-sizing</span><span class="token punctuation">:</span> border-box<span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+
+<span class="token comment">/* Кнопка отправки */</span>
+<span class="token selector">button </span><span class="token punctuation">{</span>
+    <span class="token property">background-color</span><span class="token punctuation">:</span> <span class="token hexcode">#007bff</span><span class="token punctuation">;</span>
+    <span class="token property">color</span><span class="token punctuation">:</span> white<span class="token punctuation">;</span>
+    <span class="token property">padding</span><span class="token punctuation">:</span> <span class="token number">8</span>px <span class="token number">15</span>px<span class="token punctuation">;</span>
+    <span class="token property">border</span><span class="token punctuation">:</span> none<span class="token punctuation">;</span>
+    <span class="token property">border-radius</span><span class="token punctuation">:</span> <span class="token number">4</span>px<span class="token punctuation">;</span>
+    <span class="token property">cursor</span><span class="token punctuation">:</span> pointer<span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+
+<span class="token comment">/* Эффект при наведении на кнопку */</span>
+<span class="token selector">button<span class="token pseudo-class">:hover</span> </span><span class="token punctuation">{</span>
+    <span class="token property">background-color</span><span class="token punctuation">:</span> <span class="token hexcode">#0056b3</span><span class="token punctuation">;</span>
+<span class="token punctuation">}</span>
+</code></pre>
+<hr>
+<h3 id="итоговая-структура-проекта">Итоговая структура проекта</h3>
+<pre><code>guestbook/
+├── app.py
+├── database.py
+├── requirements.txt
+├── .gitignore
+├── guestbook.db          (создаётся автоматически)
+├── templates/
+│   └── index.html
+└── static/
+    └── style.css
+</code></pre>
+<h3 id="проверка-работоспособности">Проверка работоспособности</h3>
+<ol>
+<li>
+<p>Запустите приложение:</p>
+<p>python <a href="http://app.py">app.py</a></p>
+</li>
+<li>
+<p>Откройте в браузере: <code>http://127.0.0.1:5000</code></p>
+</li>
+<li>
+<p>Добавьте несколько сообщений:</p>
+<ul>
+<li>Введите имя и текст</li>
+<li>Нажмите «Отправить»</li>
+</ul>
+</li>
+<li>
+<p>Проверьте:</p>
+<ul>
+<li>Сообщение появляется в списке</li>
+<li>Сообщения отсортированы от новых к старым</li>
+<li>После перезапуска сервера сообщения сохраняются</li>
+</ul>
+</li>
+</ol>
+<h2 id="дополнительные-задания-по-оформлению">Дополнительные задания по оформлению</h2>
+<p>Задания на выбор (нужно сделать два или несколько).</p>
+<hr>
+<h3 id="задание-а.-цвета-сообщений">Задание А. Цвета сообщений</h3>
+<p><strong>Сделайте так, чтобы сообщения разных авторов имели разный цвет фона.</strong></p>
+
+<table>
+<thead>
+<tr>
+<th>Что сделать</th>
+<th>Подсказка</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>В цикле <code>{% for msg in messages %}</code> проверяйте, чётный или нечётный номер сообщения</td>
+<td><code>{{ loop.index0 }}</code> — номер сообщения (0, 1, 2…)</td>
+</tr>
+<tr>
+<td>Если чётное — один класс, если нечётное — другой</td>
+<td><code>class="message-even"</code> и <code>class="message-odd"</code></td>
+</tr>
+<tr>
+<td>В CSS задайте разный фон для этих классов</td>
+<td><code>background-color: #f9f9f9;</code></td>
+</tr>
+</tbody>
+</table><p><strong>Примерный вид:</strong></p>
+<ul>
+<li>Сообщение 1 — белый фон</li>
+<li>Сообщение 2 — светло-серый фон</li>
+<li>Сообщение 3 — белый фон</li>
+<li>и так далее</li>
+</ul>
+<hr>
+<h3 id="задание-б.-иконки-вместо-текста">Задание Б. Иконки вместо текста</h3>
+<p><strong>Замените текстовые элементы на эмодзи или иконки.</strong></p>
+
+<table>
+<thead>
+<tr>
+<th>Где</th>
+<th>Что сделать</th>
+<th>Пример</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Рядом с заголовком</td>
+<td>Добавить иконку</td>
+<td><code>📖 Гостевая книга</code></td>
+</tr>
+<tr>
+<td>Рядом с именем</td>
+<td>Добавить иконку пользователя</td>
+<td><code>👤 {{ msg.name }}</code></td>
+</tr>
+<tr>
+<td>Рядом с датой</td>
+<td>Добавить иконку календаря</td>
+<td><code>📅 {{ msg.created_at }}</code></td>
+</tr>
+<tr>
+<td>На кнопке отправки</td>
+<td>Заменить текст на иконку</td>
+<td><code>✉️ Отправить</code></td>
+</tr>
+</tbody>
+</table><hr>
+<h3 id="задание-в.-форма-при-отправке">Задание В. Форма при отправке</h3>
+<p><strong>Сделайте так, чтобы при успешной отправке сообщения появлялось временное уведомление «Сообщение добавлено!».</strong></p>
+
+<table>
+<thead>
+<tr>
+<th>Что сделать</th>
+<th>Подсказка</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>В маршруте <code>/add</code> после сохранения сообщения сохраните сообщение об успехе в сессию</td>
+<td><code>session['success'] = True</code> (потребуется <code>from flask import session</code>)</td>
+</tr>
+<tr>
+<td>В шаблоне проверьте, есть ли сообщение об успехе</td>
+<td><code>{% if session.pop('success', False) %}</code></td>
+</tr>
+<tr>
+<td>Покажите уведомление на 3 секунды</td>
+<td>Можно через CSS или JavaScript</td>
+</tr>
+</tbody>
+</table><hr>
+<h3 id="задание-г.-пустые-поля">Задание Г. Пустые поля</h3>
+<p><strong>Добавьте подсветку красным полей, если пользователь отправил форму с пустым именем или сообщением.</strong></p>
+
+<table>
+<thead>
+<tr>
+<th>Что сделать</th>
+<th>Подсказка</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>В маршруте <code>/add</code> проверьте, пустые ли поля</td>
+<td><code>if not name or not message</code></td>
+</tr>
+<tr>
+<td>Если пустые — вернитесь на страницу с формой, передав ошибку</td>
+<td><code>return render_template('index.html', error='Заполните все поля')</code></td>
+</tr>
+<tr>
+<td>В шаблоне, если есть ошибка, добавьте класс <code>input-error</code> к полям</td>
+<td><code>class="input-error"</code></td>
+</tr>
+<tr>
+<td>В CSS задайте красную рамку</td>
+<td><code>border: 1px solid red;</code></td>
+</tr>
+</tbody>
+</table><hr>
+<h3 id="задание-д.-дата-по-русски">Задание Д. Дата по-русски</h3>
+<p><strong>Сделайте так, чтобы дата отображалась в формате «28 мая 2026».</strong></p>
+
+<table>
+<thead>
+<tr>
+<th>Что сделать</th>
+<th>Подсказка</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>В <code>database.py</code> при сохранении дата хранится как <code>YYYY-MM-DD</code></td>
+<td>менять не нужно</td>
+</tr>
+<tr>
+<td>В <code>app.py</code> перед передачей в шаблон преобразуйте дату</td>
+<td>Или сделайте фильтр Jinja2</td>
+</tr>
+<tr>
+<td>Используйте словарь месяцев</td>
+<td><code>{'01': 'января', '02': 'февраля', ...}</code></td>
+</tr>
+</tbody>
+</table></div>
+</body>
+
+</html>
